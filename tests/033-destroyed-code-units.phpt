@@ -1,5 +1,5 @@
 --TEST--
-Code that gets its probes when it runs for the first time, and that the engine destroys, leaves no unit
+Code that the engine destroys leaves no unit, also when a closure object has a copy of it
 --EXTENSIONS--
 turbocov
 --INI--
@@ -7,9 +7,9 @@ turbocov.collect_paths={PWD}
 --FILE--
 <?php
 /*
- * PHP 8.5 keeps the closure of a constant expression in a place that the compile hook does not read.
- * Each call of the outer closure makes a copy of that code, and only the copy gets the unit.
- * PHP 8.4 cannot parse such a closure, thus it runs code that the compile hook reads.
+ * PHP 8.5 keeps the closure of a constant expression in the constant AST. Each call of the outer closure makes a copy of that code
+ * in a closure object, and PHP destroys the copy before the code in the AST. The destructor must find the unit for the last copy.
+ * PHP 8.4 cannot parse such a closure, thus it runs a plain closure.
  */
 $code = PHP_VERSION_ID >= 80500
     ? '$function = function ($default = static function () { return 1; }) { return $default(); }; return $function();'
