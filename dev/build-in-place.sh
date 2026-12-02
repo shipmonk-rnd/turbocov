@@ -5,6 +5,7 @@
 #   CFLAGS, LDFLAGS   added to the build
 #   RUN_TESTS_FLAGS   added to the test run, for example --asan
 #   EXPECT_SKIPS      the number of tests that the run must skip (default: 0)
+#   PREBUILT_MODULE   a turbocov.so that the tests use in place of the build (the release workflow sets it)
 set -eu
 
 name="${1:-turbocov}"
@@ -32,6 +33,11 @@ fi
 phpize > /dev/null
 ./configure $flags > /dev/null
 make -j"$(getconf _NPROCESSORS_ONLN)" CFLAGS="-O2 -g -Wall -Wextra -Wno-unused-parameter -Werror ${CFLAGS:-}"
+
+# "make test" needs the build above. After the build, it does not replace modules/turbocov.so.
+if [ -n "${PREBUILT_MODULE:-}" ]; then
+    cp "$PREBUILT_MODULE" modules/turbocov.so
+fi
 
 # The tests in tests/zts start a second PHP thread. Only thread-safe PHP can do that.
 if [ "$name" = "turbocov" ] && php -n -r 'exit(PHP_ZTS ? 0 : 1);'; then
@@ -71,5 +77,10 @@ fi
 
 if ! grep -q "Tests skipped *: *${EXPECT_SKIPS:-0} " "$log"; then
     echo "The run must skip ${EXPECT_SKIPS:-0} tests. Set EXPECT_SKIPS when a skip is correct." >&2
+    exit 1
+fi
+
+if [ -n "${PREBUILT_MODULE:-}" ] && ! cmp -s "$PREBUILT_MODULE" modules/turbocov.so; then
+    echo "\"make test\" replaced modules/turbocov.so. The tests did not use $PREBUILT_MODULE." >&2
     exit 1
 fi
