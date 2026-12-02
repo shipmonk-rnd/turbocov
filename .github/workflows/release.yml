@@ -70,6 +70,13 @@ jobs:
                         php-version: '8.6'
                         php-release: 8.6.0
                         sha256: 5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087
+                    -
+                        # On x86_64, the assembler of Alpine 3.22 refuses the thread-local code in the JIT of PHP 8.4.1.
+                        php-version: '8.4'
+                        thread-safety: zts
+                        libc: musl
+                        arch: x86_64
+                        php-options: --disable-opcache-jit
         env:
             # glibc 2.28: the binary loads in RHEL 8, Debian 10, Ubuntu 20.04 and newer. musl: Alpine 3.22 and newer.
             # GitHub cannot run actions in an Alpine container on arm64. Thus the steps start each container with "docker run".
@@ -87,12 +94,12 @@ jobs:
                 uses: actions/cache@v5
                 with:
                     path: ${{ runner.temp }}/php
-                    key: release-php-${{ matrix.php-release }}-${{ matrix.thread-safety }}-${{ matrix.libc }}-${{ matrix.arch }}-${{ hashFiles('dev/build-php.sh') }}
+                    key: release-php-${{ matrix.php-release }}-${{ matrix.thread-safety }}-${{ matrix.libc }}-${{ matrix.arch }}${{ matrix.php-options }}-${{ hashFiles('dev/build-php.sh') }}
             -
                 name: Build turbocov and run the tests
                 run: >-
                     docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/php:/opt/php" -v "$RUNNER_TEMP/out:/out" "$BUILD_IMAGE"
-                    /src/dev/build-release.sh ${{ matrix.php-release }} ${{ matrix.sha256 }} ${{ matrix.thread-safety }} /opt/php /out/turbocov.so
+                    /src/dev/build-release.sh ${{ matrix.php-release }} ${{ matrix.sha256 }} ${{ matrix.thread-safety }} /opt/php /out/turbocov.so ${{ matrix.php-options }}
             -
                 # PIE installs the binary into a PHP that has other build options. The official image is one such PHP.
                 name: Run the tests with the binary in the official image
