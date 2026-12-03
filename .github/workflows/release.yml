@@ -94,7 +94,7 @@ jobs:
                 uses: actions/cache@v5
                 with:
                     path: ${{ runner.temp }}/php
-                    key: release-php-${{ matrix.php-release }}-${{ matrix.thread-safety }}-${{ matrix.libc }}-${{ matrix.arch }}${{ matrix.php-options }}-${{ hashFiles('dev/build-php.sh') }}
+                    key: release-php-${{ matrix.php-release }}-${{ matrix.thread-safety }}-${{ matrix.libc }}-${{ matrix.arch }}${{ matrix.php-options }}-${{ env.BUILD_IMAGE }}-${{ hashFiles('dev/build-php.sh', 'dev/build-release.sh') }}
             -
                 name: Build turbocov and run the tests
                 run: >-
@@ -108,6 +108,26 @@ jobs:
                     docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/out:/out:ro"
                     -e PREBUILT_MODULE=/out/turbocov.so -e EXPECT_SKIPS=${{ matrix.thread-safety == 'zts' && '3' || '2' }} "$TEST_IMAGE"
                     sh -c 'if command -v apk > /dev/null; then apk add --no-cache --quiet $PHPIZE_DEPS; fi && cp -R /src /build && cd /build && dev/build-in-place.sh turbocov'
+            -
+                # No official image has PHP 8.6 without thread safety. The PHP of setup-php is another PHP with other build options.
+                name: Setup PHP
+                if: matrix.php-version == '8.6' && matrix.thread-safety == 'nts' && matrix.libc == 'glibc'
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: ${{ matrix.php-version }}
+                    coverage: none
+            -
+                name: Run the tests with the binary in the PHP of setup-php
+                if: matrix.php-version == '8.6' && matrix.thread-safety == 'nts' && matrix.libc == 'glibc'
+                run: |
+                    # The tests of PCOV and Xdebug skip when the extension directory does not have them.
+                    skips=0
+                    for extension in pcov xdebug; do
+                        [ -f "$(php-config --extension-dir)/$extension.so" ] || skips=$((skips + 1))
+                    done
+                    EXPECT_SKIPS="$skips" dev/build-in-place.sh turbocov
+                env:
+                    PREBUILT_MODULE: ${{ runner.temp }}/out/turbocov.so
             -
                 name: Pack the binary with the name that PIE looks for
                 run: |
@@ -146,6 +166,9 @@ jobs:
                         php-version: '8.6'
                         php-release: 8.6.0
                         sha256: 5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087
+        env:
+            # Without this, the binary loads only in the macOS version of the runner and newer.
+            MACOSX_DEPLOYMENT_TARGET: '12.0'
         steps:
             -
                 # phpize needs autoconf, and the runner does not have it.
@@ -163,13 +186,10 @@ jobs:
                 uses: actions/cache@v5
                 with:
                     path: ~/php
-                    key: release-php-${{ matrix.php-release }}-nts-macos-arm64-${{ hashFiles('dev/build-php.sh') }}
+                    key: release-php-${{ matrix.php-release }}-nts-macos-arm64-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('dev/build-php.sh', 'dev/build-release.sh') }}
             -
                 name: Build turbocov and run the tests
                 run: dev/build-release.sh ${{ matrix.php-release }} ${{ matrix.sha256 }} nts "$HOME/php" "$RUNNER_TEMP/out/turbocov.so"
-                env:
-                    # Without this, the binary loads only in the macOS version of the runner and newer.
-                    MACOSX_DEPLOYMENT_TARGET: '12.0'
             -
                 # Two tests need PCOV and Xdebug as files. "coverage: none" removes them from the ini files.
                 name: Setup PHP
@@ -205,6 +225,9 @@ jobs:
         needs: [ linux, macos ]
         if: github.ref_type == 'tag'
         runs-on: ubuntu-latest
+        # Two runs for the same tag must not both create a draft. GitHub permits more than one draft for a tag.
+        concurrency:
+            group: release-${{ github.ref }}
         permissions:
             # Creates the draft release and attaches the binaries
             contents: write
@@ -220,19 +243,19 @@ jobs:
                 name: Attach the binaries to the draft release
                 run: |
                     ls -l dist
-                    state="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo "none")"
-                    case "$state" in
-                        none)
-                            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes dist/*.zip
-                            ;;
-                        draft)
-                            gh release upload "$GITHUB_REF_NAME" --clobber dist/*.zip
-                            ;;
-                        *)
-                            echo "::error::The release $GITHUB_REF_NAME is published. A published release cannot get more assets."
-                            exit 1
-                            ;;
-                    esac
+                    if ! is_draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>&1)"; then
+                        # Only a missing release gets a new draft. Another error must not make a second draft.
+                        case "$is_draft" in
+                            *"release not found"*) ;;
+                            *) echo "::error::gh release view failed: $is_draft"; exit 1 ;;
+                        esac
+                        gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes dist/*.zip
+                    elif [ "$is_draft" = "true" ]; then
+                        gh release upload "$GITHUB_REF_NAME" --clobber dist/*.zip
+                    else
+                        echo "::error::The release $GITHUB_REF_NAME is published. A published release cannot get more assets."
+                        exit 1
+                    fi
                 env:
                     GH_TOKEN: ${{ github.token }}
                     GH_REPO: ${{ github.repository }}
