@@ -359,9 +359,18 @@ bool tc_adopt_op_array(zend_op_array *op_array, const zend_op *opline)
 		return false;
 	}
 
+	tc_threads_lock();
+
+	if (tc_second_thread) {
+		tc_threads_unlock();
+
+		return false;
+	}
+
 	tc_unregister_handlers();
 	tc_process_op_array(op_array);
 	tc_register_handlers();
+	tc_threads_unlock();
 
 	return true;
 }

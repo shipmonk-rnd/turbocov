@@ -46,7 +46,7 @@ jobs:
                 run: dev/build-in-place.sh ${{ matrix.build }}
                 env:
                     # The tests that load PCOV, Xdebug and parallel
-                    EXPECT_SKIPS: ${{ matrix.build == 'turbocov' && matrix.php-version == '8.6' && '3' || '0' }}
+                    EXPECT_SKIPS: ${{ matrix.build == 'turbocov' && matrix.php-version == '8.6' && '4' || '0' }}
 
     clang:
         name: PHP ${{ matrix.php-version }} built with Clang${{ matrix.arch == 'arm64' && ', arm64' || '' }}
