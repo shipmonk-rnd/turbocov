@@ -355,7 +355,8 @@ void tc_process_op_array(zend_op_array *op_array)
  */
 bool tc_adopt_op_array(zend_op_array *op_array, const zend_op *opline)
 {
-	if (!tc_active || opline < op_array->opcodes || opline >= op_array->opcodes + op_array->last) {
+	/* After a second thread started, the owner thread comes here for each opcode of new code. This read keeps the lock off that path. */
+	if (!tc_active || tc_second_thread || opline < op_array->opcodes || opline >= op_array->opcodes + op_array->last) {
 		return false;
 	}
 
