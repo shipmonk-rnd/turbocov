@@ -32,6 +32,16 @@ pie install shipmonk/turbocov
 composer require --dev shipmonk/turbocov-phpunit
 ```
 
+Use PIE 1.4.2 or later. PIE before 1.3.7 cannot install turbocov 0.1.3 or later.
+
+PIE installs a prebuilt binary on these systems:
+
+- Linux x86_64 and arm64, with glibc 2.28 or later or with musl, thread-safe or not
+- macOS arm64, not thread-safe
+
+On other systems, and when you give a configure option, PIE builds turbocov from source.
+To always build from source, add `--suppress-download-url-method=pre-packaged-binary` (PIE 1.5.0 or later).
+
 ## Usage
 
 Tell PHPUnit to use it:
