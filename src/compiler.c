@@ -390,6 +390,7 @@ static void tc_process_class(zend_class_entry *ce)
 		}
 	} ZEND_HASH_FOREACH_END();
 
+#if PHP_VERSION_ID >= 80400
 	if (ce->num_hooked_props > 0) {
 		zend_property_info *property;
 
@@ -405,6 +406,7 @@ static void tc_process_class(zend_class_entry *ce)
 			}
 		} ZEND_HASH_FOREACH_END();
 	}
+#endif
 
 	tc_process_class_closures(ce);
 }
