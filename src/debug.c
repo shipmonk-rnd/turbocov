@@ -26,6 +26,11 @@ static void tc_debug_add_unit(zval *units, tc_unit *unit, zend_op_array *op_arra
 		add_assoc_long(&item, "opnum", probe->opnum);
 		add_assoc_string(&item, "opcode", zend_get_opcode_name(unit->opcodes[probe->opnum].opcode));
 		add_assoc_string(&item, "state", states[probe->state]);
+
+		if (probe->branch) {
+			add_assoc_long(&item, "branch", probe->branch - 1);
+		}
+
 		add_next_index_zval(&probes, &item);
 	}
 

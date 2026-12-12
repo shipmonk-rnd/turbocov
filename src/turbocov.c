@@ -1,6 +1,7 @@
 #include "turbocov_internal.h"
 
 bool tc_ini_enabled;
+bool tc_ini_branches;
 char tc_off_reason[MAXPATHLEN + 128];
 bool tc_active;
 #ifdef TURBOCOV_IMPERSONATE_PCOV
@@ -13,6 +14,9 @@ static zend_extension tc_zend_extension;
 
 PHP_INI_BEGIN()
 	PHP_INI_ENTRY(TURBOCOV_NAME ".enabled", "1", PHP_INI_SYSTEM, NULL)
+#ifndef TURBOCOV_IMPERSONATE_PCOV
+	PHP_INI_ENTRY(TURBOCOV_NAME ".branches", "0", PHP_INI_SYSTEM, NULL)
+#endif
 	PHP_INI_ENTRY(TC_INI_COLLECT_PATHS, "", PHP_INI_SYSTEM | PHP_INI_PERDIR, NULL)
 #ifdef TC_INI_EXCLUDE_PATHS
 	PHP_INI_ENTRY(TC_INI_EXCLUDE_PATHS, "", PHP_INI_SYSTEM | PHP_INI_PERDIR, NULL)
@@ -38,6 +42,9 @@ static PHP_MINIT_FUNCTION(turbocov)
 	tc_threads_startup();
 
 	tc_ini_enabled = zend_ini_bool_literal(TURBOCOV_NAME ".enabled");
+#ifndef TURBOCOV_IMPERSONATE_PCOV
+	tc_ini_branches = zend_ini_bool_literal(TURBOCOV_NAME ".branches");
+#endif
 
 	if (!tc_ini_enabled) {
 		snprintf(tc_off_reason, sizeof(tc_off_reason), TURBOCOV_NAME ".enabled is 0");

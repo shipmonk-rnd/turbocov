@@ -65,16 +65,29 @@
 # define TC_INI_EXCLUDE_PATTERN TURBOCOV_NAME ".exclude_pattern"
 #endif
 
+/* The branches of one function: the basic blocks that can run. Only with turbocov.branches. */
+typedef struct _tc_function {
+	zend_string *name;
+	uint32_t count;
+	uint32_t copies; /* the number of functions of the file with this name. Only the first of them has the value. */
+	uint32_t *lines; /* the first line and the last line of each branch */
+	struct _tc_function *first; /* the first function of the file with this name: it has the name without a number */
+	struct _tc_function *next; /* the next function with the same key in tc_file.shapes */
+} tc_function;
+
 typedef struct _tc_file {
 	zend_string *name;
 	HashTable lines; /* executable line => TC_UNCOVERED */
+	HashTable functions; /* function name => tc_function */
+	HashTable shapes; /* hash of the function name and of the branch lines => tc_function. The functions table owns the values. */
 	bool waiting;
 } tc_file;
 
 typedef struct _tc_probe {
 	const void *handler; /* the handler that the probe replaced */
 	uint32_t opnum;
-	uint32_t line;
+	uint32_t line; /* 0 for a probe that only marks a branch */
+	uint32_t branch; /* number of the branch that starts at this opcode + 1, or 0 */
 	uint8_t state;
 } tc_probe;
 
@@ -82,6 +95,7 @@ typedef struct _tc_probe {
 typedef struct _tc_unit {
 	zend_op *opcodes; /* NULL after the engine destroyed the op array */
 	tc_file *file;
+	tc_function *function; /* NULL without turbocov.branches. The file owns it. */
 	uint32_t last;
 	uint32_t *index; /* opcode number => probe number + 1, or 0 */
 	tc_probe *probes;
@@ -103,6 +117,7 @@ typedef struct _tc_refs {
 
 /* turbocov.c: the module and its state */
 TC_LOCAL extern bool tc_ini_enabled;
+TC_LOCAL extern bool tc_ini_branches;
 TC_LOCAL extern char tc_off_reason[MAXPATHLEN + 128]; /* why the collection is off, or an empty string */
 TC_LOCAL extern bool tc_active;
 #ifdef TURBOCOV_IMPERSONATE_PCOV

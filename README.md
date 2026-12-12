@@ -11,7 +11,7 @@
 
 <sup><sub>Run the benchmark yourself: [benchmark/](benchmark/README.md)</sub></sup>
 
-turbocov collects **line coverage only**, no branch or path coverage.
+turbocov collects **line coverage**, and branch coverage in [branch mode](docs/branch-mode.md). It collects no path coverage.
 
 ### Precision
 
@@ -72,6 +72,7 @@ Execution of unlisted files has **zero overhead**!
 | `turbocov.collect_paths` | none | The files and directories that get probes. |
 | `turbocov.exclude_paths` | none | The files and directories that get no probes. |
 | `turbocov.exclude_pattern` | none | A PCRE pattern. Files with a matching path get no probes. |
+| `turbocov.branches` | `0` | Set `1` to record branches too. See [Branch mode](docs/branch-mode.md). |
 
 The two path settings take one of these values:
 
@@ -106,6 +107,12 @@ turbocov does not replace the instruction loop of PHP. Code without probes runs 
 );
 \turbocov\get_debug_info(            // array of debug data like skip reason, executable lines and all probes
     '/absolute/path/File.php',
+);
+
+// With turbocov.branches=1, see docs/branch-mode.md. Without the setting these two throw \turbocov\CannotCollectException
+\turbocov\stop_with_branches();      // stop the collection; 'lines' as stop() gives, 'branches' => file => function => branch number => 1 for the branches that ran
+\turbocov\get_executable_branches(   // file => function => [first line, last line] for each branch of the given files
+    ['/absolute/path/File.php'],
 );
 ```
 
