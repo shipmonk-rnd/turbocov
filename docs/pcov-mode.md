@@ -9,11 +9,13 @@ This mode is a temporary aid, and a later version can remove it.
 ## Install
 
 1. Remove the real PCOV. PHP cannot load both at the same time.
-2. Build the extension with [PIE](https://github.com/php/pie):
+2. Build the extension with [PIE](https://github.com/php/pie) 1.4.2 or later:
 
     ```sh
     pie install shipmonk/turbocov --enable-turbocov-impersonate-pcov --skip-enable-extension
     ```
+
+    PIE 1.4.0 and 1.4.1 ignore the build option. They install the prebuilt binary, which has the name `turbocov`.
 
 3. Add `extension=turbocov` to your `php.ini`.
 4. Run `php --ri pcov`. The output must contain `Registered as => pcov`.
