@@ -161,6 +161,7 @@ TC_LOCAL void tc_units_purge(void);
 TC_LOCAL void tc_compiler_activate(void);
 TC_LOCAL void tc_compiler_deactivate(void);
 TC_LOCAL void tc_process_op_array(zend_op_array *op_array);
+TC_LOCAL void tc_process_unseen_code(void);
 TC_LOCAL bool tc_adopt_op_array(zend_op_array *op_array, const zend_op *opline);
 TC_LOCAL void tc_op_array_dtor(zend_op_array *op_array);
 

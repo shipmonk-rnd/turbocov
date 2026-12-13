@@ -12,6 +12,10 @@ static zend_ulong tc_ignored_opcodes[256 / ZEND_BITSET_ELM_SIZE];
 /* Opcode => the operand (1 or 2) that makes the opcode a consumer when it is a temporary value, or 0. */
 static uint8_t tc_consumer_operand[256];
 
+/* The number of entries of the function table and of the class table that have their probes. Later entries are new code. */
+static uint32_t tc_seen_functions;
+static uint32_t tc_seen_classes;
+
 static zend_op_array *(*tc_orig_compile_file)(zend_file_handle *file_handle, int type);
 static zend_op_array *(*tc_orig_compile_string)(zend_string *source_string, const char *filename, zend_compile_position position);
 
@@ -570,6 +574,9 @@ static void tc_after_compile(zend_op_array *main_op_array, uint32_t first_functi
 		return;
 	}
 
+	tc_seen_functions = CG(function_table)->nNumUsed;
+	tc_seen_classes = CG(class_table)->nNumUsed;
+
 	tc_threads_lock();
 
 	/* A different thread can run an opcode that has the ZEND_USER_OPCODE handler. The table must stay complete for it. */
@@ -600,6 +607,28 @@ static void tc_after_compile(zend_op_array *main_op_array, uint32_t first_functi
 
 	if (main_op_array) {
 		tc_record_skipped_return(main_op_array);
+	}
+}
+
+/*
+ * PHP can compile code that does not pass the compile hooks: opcache_compile_file() calls the compiler of OPcache directly.
+ * The functions and the classes of such code are in the tables of the engine, after the entries that have their probes.
+ * This function gives them their probes, so a report knows the code before it runs. Xdebug reads the tables the same way.
+ */
+void tc_process_unseen_code(void)
+{
+	uint32_t functions;
+	uint32_t classes;
+
+	if (!tc_active || !tc_thread_is_owner()) {
+		return;
+	}
+
+	functions = CG(function_table)->nNumUsed;
+	classes = CG(class_table)->nNumUsed;
+
+	if (tc_seen_functions != functions || tc_seen_classes != classes) {
+		tc_after_compile(NULL, MIN(tc_seen_functions, functions), MIN(tc_seen_classes, classes));
 	}
 }
 
@@ -639,10 +668,14 @@ static bool tc_can_keep_jump_tables(zend_file_handle *file_handle)
 
 static zend_op_array *tc_compile_file(zend_file_handle *file_handle, int type)
 {
-	uint32_t first_function = CG(function_table)->nNumUsed;
-	uint32_t first_class = CG(class_table)->nNumUsed;
+	uint32_t first_function;
+	uint32_t first_class;
 	uint32_t compiler_options = CG(compiler_options);
 	zend_op_array *op_array;
+
+	tc_process_unseen_code();
+	first_function = CG(function_table)->nNumUsed;
+	first_class = CG(class_table)->nNumUsed;
 
 	if (tc_can_keep_jump_tables(file_handle)) {
 		CG(compiler_options) &= ~ZEND_COMPILE_NO_JUMPTABLES;
@@ -659,9 +692,14 @@ static zend_op_array *tc_compile_file(zend_file_handle *file_handle, int type)
 
 static zend_op_array *tc_compile_string(zend_string *source_string, const char *filename, zend_compile_position position)
 {
-	uint32_t first_function = CG(function_table)->nNumUsed;
-	uint32_t first_class = CG(class_table)->nNumUsed;
-	zend_op_array *op_array = tc_orig_compile_string(source_string, filename, position);
+	uint32_t first_function;
+	uint32_t first_class;
+	zend_op_array *op_array;
+
+	tc_process_unseen_code();
+	first_function = CG(function_table)->nNumUsed;
+	first_class = CG(class_table)->nNumUsed;
+	op_array = tc_orig_compile_string(source_string, filename, position);
 
 	tc_after_compile(op_array, first_function, first_class);
 
@@ -747,6 +785,8 @@ void tc_install(void)
 void tc_compiler_activate(void)
 {
 	zend_hash_init(&tc_files, 256, NULL, tc_files_dtor, 1);
+	tc_seen_functions = CG(function_table)->nNumUsed;
+	tc_seen_classes = CG(class_table)->nNumUsed;
 
 	/*
 	 * A switch with a jump table does not run the comparison of each case. PCOV turns jump tables off too.

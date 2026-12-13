@@ -32,5 +32,6 @@ own. A probe fires one time between `start()` and `stop()`, so branch mode costs
 ## What branch mode does not report
 
 - Which exit of a branch the code took, and which paths through a function ran.
-- The branches of a file that no code loaded. turbocov knows a file after PHP compiled it, the same as for
-  `get_executable_lines()`.
+- The branches of a file that PHP did not compile. turbocov knows a file after PHP compiled it, the same as for
+  `get_executable_lines()`. `opcache_compile_file()` compiles a file and does not run it: after that call turbocov
+  knows the branches of the functions and of the methods of the file.

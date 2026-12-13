@@ -213,6 +213,8 @@ PHP_NAMED_FUNCTION(tc_function_get_executable_lines)
 		return;
 	}
 
+	tc_process_unseen_code();
+
 	ZEND_HASH_FOREACH_VAL(files, entry) {
 		if (Z_TYPE_P(entry) == IS_STRING && (known = zend_hash_find(&tc_files, Z_STR_P(entry))) && Z_PTR_P(known)) {
 			tc_file *file = Z_PTR_P(known);
@@ -245,6 +247,8 @@ PHP_NAMED_FUNCTION(tc_function_get_executable_branches)
 	if (!tc_active) {
 		return;
 	}
+
+	tc_process_unseen_code();
 
 	ZEND_HASH_FOREACH_VAL(files, entry) {
 		if (Z_TYPE_P(entry) == IS_STRING && (known = zend_hash_find(&tc_files, Z_STR_P(entry))) && Z_PTR_P(known)) {

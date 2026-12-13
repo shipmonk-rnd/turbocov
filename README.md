@@ -116,6 +116,10 @@ turbocov does not replace the instruction loop of PHP. Code without probes runs 
 );
 ```
 
+turbocov knows a file after PHP compiled it. `opcache_compile_file()` compiles a file and does not run it. After that call,
+`get_executable_lines()` and `get_executable_branches()` give the functions and the methods of the file, as Xdebug does.
+They do not give the code of the file outside of all functions.
+
 ## Usage with older PHPUnit
 
 **The problem:** PHPUnit before 13.3 cannot load a custom coverage driver. It only knows PCOV and Xdebug.

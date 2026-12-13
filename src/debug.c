@@ -172,6 +172,8 @@ PHP_NAMED_FUNCTION(tc_function_get_debug_info)
 		return;
 	}
 
+	tc_process_unseen_code();
+
 	array_init(&lines);
 	array_init(&units);
 
