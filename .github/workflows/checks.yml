@@ -99,8 +99,8 @@ jobs:
                     clang --version
                     dev/build-in-place.sh turbocov
                 env:
-                    # PCOV and Xdebug are not in this PHP build
-                    EXPECT_SKIPS: 2
+                    # PCOV, Xdebug, php-cgi and phpdbg are not in this PHP build
+                    EXPECT_SKIPS: 4
 
     sanitizers:
         name: PHP ${{ matrix.php-version }} debug build with AddressSanitizer, ${{ matrix.build }}${{ matrix.arch == 'arm64' && ', arm64' || '' }}
@@ -161,8 +161,8 @@ jobs:
                     LDFLAGS: -fsanitize=address
                     # turbocov does not free its tables at the end of the process. A later change does that.
                     ASAN_OPTIONS: detect_leaks=0
-                    # PCOV and Xdebug are not in this PHP build
-                    EXPECT_SKIPS: ${{ matrix.build == 'turbocov' && '2' || '0' }}
+                    # PCOV, Xdebug, php-cgi and phpdbg are not in this PHP build
+                    EXPECT_SKIPS: ${{ matrix.build == 'turbocov' && '4' || '0' }}
             -
                 # --asan turns the memory manager of PHP off, so AddressSanitizer sees each allocation.
                 name: Test without the memory manager of PHP
@@ -175,8 +175,8 @@ jobs:
                     LDFLAGS: -fsanitize=address
                     # turbocov does not free its tables at the end of the process. A later change does that.
                     ASAN_OPTIONS: detect_leaks=0
-                    # PCOV and Xdebug are not in this PHP build
-                    EXPECT_SKIPS: ${{ matrix.build == 'turbocov' && '2' || '0' }}
+                    # PCOV, Xdebug, php-cgi and phpdbg are not in this PHP build
+                    EXPECT_SKIPS: ${{ matrix.build == 'turbocov' && '4' || '0' }}
                     RUN_TESTS_FLAGS: --asan
             -
                 # turbocov changes the opcode handlers of each file that PHP compiles. The tests of PHP show when that changes what PHP does.
@@ -253,5 +253,5 @@ jobs:
                     cc --version
                     dev/build-in-place.sh turbocov
                 env:
-                    # PCOV and Xdebug are not in this PHP build
-                    EXPECT_SKIPS: 2
+                    # PCOV, Xdebug, php-cgi and phpdbg are not in this PHP build
+                    EXPECT_SKIPS: 4
