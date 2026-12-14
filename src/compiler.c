@@ -126,7 +126,7 @@ static void tc_functions_dtor(zval *zv)
  * The name stops before that part. A closure in a method of such a class has the name of the class in its own name,
  * "{closure:class@anonymous<that part>::method():12}". Its name continues after that part.
  */
-static zend_string *tc_function_name(const zend_op_array *op_array, uint32_t copy)
+static zend_string *tc_function_name(const zend_op_array *op_array, const tc_function *parent, uint32_t copy)
 {
 	const char *scope = op_array->scope ? ZSTR_VAL(op_array->scope->name) : "";
 	const char *name = op_array->function_name ? ZSTR_VAL(op_array->function_name) : "{main}";
@@ -136,16 +136,33 @@ static zend_string *tc_function_name(const zend_op_array *op_array, uint32_t cop
 	zend_string *result;
 	size_t length;
 
+	if (copy > 1) {
+		snprintf(number, sizeof(number), "#%u", copy);
+	}
+
+#if PHP_VERSION_ID < 80400
+	/* PHP 8.3 calls every closure "{closure}". Use the enclosing function and start line as PHP 8.4 does.
+	 * Otherwise even nested closures can have both the same name and the same branch lines. */
+	if (op_array->fn_flags & ZEND_ACC_CLOSURE) {
+		const zend_string *context = parent ? parent->first->name : op_array->filename;
+		const char *parens = parent && ZSTR_VAL(context)[0] != '{' ? "()" : "";
+		char suffix[32];
+
+		snprintf(suffix, sizeof(suffix), "%s:%u}%s", parens, op_array->line_start, number);
+		length = sizeof("{closure:") - 1 + ZSTR_LEN(context) + strlen(suffix);
+		result = zend_string_alloc(length, 1);
+		snprintf(ZSTR_VAL(result), length + 1, "{closure:%s%s", ZSTR_VAL(context), suffix);
+
+		return result;
+	}
+#endif
+
 	if (name + strlen(name) < end) {
 		method = zend_memnstr(name + strlen(name) + 1, "::", 2, end);
 	}
 
 	if (!method) {
 		method = "";
-	}
-
-	if (copy > 1) {
-		snprintf(number, sizeof(number), "#%u", copy);
 	}
 
 	length = strlen(scope) + (*scope ? 2 : 0) + strlen(name) + strlen(method) + strlen(number);
@@ -161,10 +178,10 @@ static zend_string *tc_function_name(const zend_op_array *op_array, uint32_t cop
  * Two functions of one file can have the same name: closures on one line, methods of anonymous classes. The later one gets a number.
  * The table of shapes finds the function in one step. A script can pass thousands of different codes to one eval(), and each is a "{main}" of one file.
  */
-static tc_function *tc_function_for(tc_file *file, const zend_op_array *op_array, uint32_t count, uint32_t *lines)
+static tc_function *tc_function_for(tc_file *file, const zend_op_array *op_array, const tc_function *parent, uint32_t count, uint32_t *lines)
 {
 	size_t size = 2 * (size_t) count * sizeof(uint32_t);
-	zend_string *name = tc_function_name(op_array, 1);
+	zend_string *name = tc_function_name(op_array, parent, 1);
 	zend_ulong shape = zend_string_hash_val(name) ^ zend_hash_func((const char *) lines, size);
 	tc_function *same_key = zend_hash_index_find_ptr(&file->shapes, shape);
 	tc_function *first;
@@ -188,7 +205,7 @@ static tc_function *tc_function_for(tc_file *file, const zend_op_array *op_array
 
 	if (first) {
 		function->first = first;
-		function->name = tc_function_name(op_array, ++first->copies);
+		function->name = tc_function_name(op_array, parent, ++first->copies);
 		zend_string_release_ex(name, 1);
 	} else {
 		function->first = function;
@@ -298,7 +315,7 @@ static bool tc_line_has_only_consumers(const zend_op *opline, const zend_op *end
 	return true;
 }
 
-static tc_unit *tc_install_probes(zend_op_array *op_array, tc_file *file)
+static tc_unit *tc_install_probes(zend_op_array *op_array, tc_file *file, const tc_function *parent)
 {
 	zend_arena *arena = zend_arena_create(64 * 1024);
 	zend_cfg cfg;
@@ -450,7 +467,7 @@ static tc_unit *tc_install_probes(zend_op_array *op_array, tc_file *file)
 	zend_arena_destroy(arena);
 
 	if (branches > 0) {
-		unit->function = tc_function_for(file, op_array, branches, branch_lines);
+		unit->function = tc_function_for(file, op_array, parent, branches, branch_lines);
 	} else if (branch_lines) {
 		pefree(branch_lines, 1);
 	}
@@ -462,7 +479,7 @@ static tc_unit *tc_install_probes(zend_op_array *op_array, tc_file *file)
  * pass_two() gave every opcode the ZEND_USER_OPCODE handler, because all user opcode handlers are registered.
  * This function runs while no handler is registered, thus zend_vm_set_opcode_handler() restores the real handlers.
  */
-void tc_process_op_array(zend_op_array *op_array)
+static void tc_process_op_array_in(zend_op_array *op_array, const tc_function *parent)
 {
 	tc_file *file;
 	tc_unit *unit = NULL;
@@ -487,7 +504,7 @@ void tc_process_op_array(zend_op_array *op_array)
 		}
 
 		if (file && !(op_array->fn_flags & ZEND_ACC_ABSTRACT)) {
-			unit = tc_install_probes(op_array, file);
+			unit = tc_install_probes(op_array, file, parent);
 			zend_hash_index_add_ptr(&tc_units, (zend_ulong) (uintptr_t) op_array->opcodes, unit);
 		}
 	}
@@ -495,10 +512,15 @@ void tc_process_op_array(zend_op_array *op_array)
 	op_array->reserved[tc_slot] = unit ? (void *) unit : TC_NO_PROBES;
 
 	for (uint32_t i = 0; i < op_array->num_dynamic_func_defs; i++) {
-		tc_process_op_array(op_array->dynamic_func_defs[i]);
+		tc_process_op_array_in(op_array->dynamic_func_defs[i], unit && op_array->function_name ? unit->function : NULL);
 	}
 
 	tc_process_op_array_closures(op_array);
+}
+
+void tc_process_op_array(zend_op_array *op_array)
+{
+	tc_process_op_array_in(op_array, NULL);
 }
 
 /*
