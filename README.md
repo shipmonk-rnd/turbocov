@@ -125,7 +125,7 @@ turbocov does not replace the instruction loop of PHP. Code without probes runs 
 ## Limitations
 
 - Works only in the CLI:
-    - In PHP-FPM and each other SAPI, the extension is loaded but does nothing.
+    - In PHP-FPM and each other SAPI, the extension can be loaded but does nothing.
 - Not supported:
     - Windows
 - Not tested yet:
