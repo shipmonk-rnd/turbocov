@@ -1,0 +1,10 @@
+{
+    "name": "shipmonk/turbocov-pcov-mode-fixture",
+    "description": "A project that the CI of turbocov runs with PHPUnit and the PCOV mode",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Fixture\\": "src/"
+        }
+    }
+}
