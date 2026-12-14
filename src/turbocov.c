@@ -190,6 +190,10 @@ static PHP_MINFO_FUNCTION(turbocov)
 	php_info_print_table_row(2, "turbocov support", tc_ini_enabled ? "enabled" : "disabled");
 	php_info_print_table_row(2, "turbocov version", PHP_TURBOCOV_VERSION);
 	php_info_print_table_row(2, "Registered as", TURBOCOV_NAME);
+
+	if (*tc_off_reason) {
+		php_info_print_table_row(2, "Cannot collect coverage", tc_off_reason);
+	}
 	php_info_print_table_end();
 
 	DISPLAY_INI_ENTRIES();
