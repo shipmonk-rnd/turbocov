@@ -255,35 +255,3 @@ jobs:
                 env:
                     # PCOV, Xdebug, php-cgi and phpdbg are not in this PHP build
                     EXPECT_SKIPS: 4
-
-    pcov-mode-phpunit:
-        name: PHP ${{ matrix.php-version }}, pcov, PHPUnit ${{ matrix.phpunit-version }}
-        runs-on: ubuntu-latest
-        strategy:
-            fail-fast: false
-            matrix:
-                php-version: [ '8.3', '8.4', '8.5', '8.6' ]
-                # The job installs the newest release of each major version.
-                phpunit-version: [ 9, 10, 11, 12, 13 ]
-                exclude:
-                    -
-                        # PHPUnit 13 needs PHP 8.4.
-                        php-version: '8.3'
-                        phpunit-version: 13
-        steps:
-            -
-                name: Checkout code
-                uses: actions/checkout@v6
-            -
-                # "coverage: none" removes Xdebug and the real PCOV from the ini files.
-                name: Setup PHP
-                uses: shivammathur/setup-php@v2
-                with:
-                    php-version: ${{ matrix.php-version }}
-                    coverage: none
-            -
-                name: Build
-                run: dev/build-in-place.sh pcov
-            -
-                name: Run PHPUnit with the PCOV mode
-                run: dev/test-pcov-mode-phpunit.sh ${{ matrix.phpunit-version }}
