@@ -19,19 +19,14 @@ static const char *tc_find_extension_conflict(void)
 
 /*
  * A probe changes opcodes in place. With OPcache the opcodes of cached files are in its shared memory.
- * In a CLI process that memory is private and writable, thus probes work there.
+ * In a CLI process that memory is private and writable, thus probes work there. turbocov is off in each other SAPI.
  */
 static const char *tc_find_opcache_conflict(void)
 {
-	bool is_cli = strcmp(sapi_module.name, "cli") == 0 || strcmp(sapi_module.name, "phpdbg") == 0;
 	const char *value;
 
-	if (!zend_ini_bool_literal("opcache.enable") || (strcmp(sapi_module.name, "cli") == 0 && !zend_ini_bool_literal("opcache.enable_cli"))) {
+	if (!zend_ini_bool_literal("opcache.enable") || !zend_ini_bool_literal("opcache.enable_cli")) {
 		return NULL;
-	}
-
-	if (!is_cli) {
-		return "OPcache shares the compiled code between the processes of this SAPI";
 	}
 
 	if (zend_ini_bool_literal("opcache.protect_memory")) {

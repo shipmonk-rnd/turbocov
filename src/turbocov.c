@@ -56,6 +56,17 @@ static PHP_MINIT_FUNCTION(turbocov)
 		return SUCCESS;
 	}
 
+	/*
+	 * A server keeps its process for many requests, and it can share the compiled code with other processes or threads.
+	 * turbocov is not tested there. One php.ini often loads the extension in the CLI and in the server, thus it must be safe to load.
+	 */
+	if (strcmp(sapi_module.name, "cli") != 0) {
+		snprintf(tc_off_reason, sizeof(tc_off_reason), "the SAPI is %s. Only the CLI is supported", sapi_module.name);
+		tc_ini_enabled = false;
+
+		return SUCCESS;
+	}
+
 	tc_slot = zend_get_resource_handle(TURBOCOV_NAME);
 
 	if (tc_slot < 0) {
@@ -179,6 +190,10 @@ static PHP_MINFO_FUNCTION(turbocov)
 	php_info_print_table_row(2, "turbocov support", tc_ini_enabled ? "enabled" : "disabled");
 	php_info_print_table_row(2, "turbocov version", PHP_TURBOCOV_VERSION);
 	php_info_print_table_row(2, "Registered as", TURBOCOV_NAME);
+
+	if (*tc_off_reason) {
+		php_info_print_table_row(2, "Cannot collect coverage", tc_off_reason);
+	}
 	php_info_print_table_end();
 
 	DISPLAY_INI_ENTRIES();
