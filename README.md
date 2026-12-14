@@ -68,7 +68,7 @@ Execution of unlisted files has **zero overhead**!
 
 #### PCOV mode
 
-- PHP 8.3, 8.4, 8.5 or 8.6
+- PHP 8.2, 8.3, 8.4, 8.5 or 8.6
 - PHPUnit 9.6 or later
 
 [Read more about this mode](#usage-with-older-phpunit)
