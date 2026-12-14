@@ -61,8 +61,17 @@ Execution of unlisted files has **zero overhead**!
 
 ## Requirements
 
+#### Regular mode
+
+- PHP 8.4, 8.5 or 8.6
+- PHPUnit 13.3 or later
+
+#### PCOV mode
+
 - PHP 8.3, 8.4, 8.5 or 8.6
-- PHPUnit 13.3 or later can use turbocov directly and requires PHP 8.4 or later. On PHP 8.3 or with older PHPUnit versions, use [PCOV compatibility mode](docs/pcov-mode.md).
+- PHPUnit 9.6 or later
+
+[Read more about this mode](#usage-with-older-phpunit)
 
 ## Settings
 
