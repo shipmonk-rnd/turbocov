@@ -61,17 +61,16 @@ Execution of unlisted files has **zero overhead**!
 
 ## Requirements
 
-#### Regular mode
+| Mode                                    | PHP  | PHPUnit |
+|-----------------------------------------|------|---------|
+| Regular                                 | 8.4+ | 13.3+   |
+| [PCOV impersonation](docs/pcov-mode.md) | 8.2+ | 9.6+    |
 
-- PHP 8.4, 8.5 or 8.6
-- PHPUnit 13.3 or later
+### Usage with older PHPUnit
 
-#### PCOV mode
+**The problem:** PHPUnit before 13.3 cannot load a custom coverage driver. It only knows PCOV and Xdebug.
 
-- PHP 8.2, 8.3, 8.4, 8.5 or 8.6
-- PHPUnit 9.6 or later
-
-[Read more about this mode](#usage-with-older-phpunit)
+**The hacky solution:** install turbocov in a mode where it pretends to be PCOV. PHPUnit then uses it without any change. See [PCOV mode for older PHPUnit](docs/pcov-mode.md) for the steps.
 
 ## Settings
 
@@ -124,12 +123,6 @@ turbocov does not replace the instruction loop of PHP. Code without probes runs 
     ['/absolute/path/File.php'],
 );
 ```
-
-## Usage with older PHPUnit
-
-**The problem:** PHPUnit before 13.3 cannot load a custom coverage driver. It only knows PCOV and Xdebug.
-
-**The hacky solution:** install turbocov in a mode where it pretends to be PCOV. PHPUnit then uses it without any change. See [PCOV mode for older PHPUnit](docs/pcov-mode.md) for the steps.
 
 ## Limitations
 
