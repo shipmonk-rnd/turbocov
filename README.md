@@ -64,13 +64,12 @@ Execution of unlisted files has **zero overhead**!
 | Mode                                    | PHP  | PHPUnit |
 |-----------------------------------------|------|---------|
 | Regular                                 | 8.4+ | 13.3+   |
-| [PCOV impersonation](docs/pcov-mode.md) | 8.2+ | 9.6+    |
+| [PCOV impersonation](docs/pcov-mode.md)* | 8.2+ | 9.6+    |
 
-### Usage with older PHPUnit
+#### *Usage with old PHP/PHPUnit:
 
-**The problem:** PHPUnit before 13.3 cannot load a custom coverage driver. It only knows PCOV and Xdebug.
-
-**The hacky solution:** install turbocov in a mode where it pretends to be PCOV. PHPUnit then uses it without any change. See [PCOV mode for older PHPUnit](docs/pcov-mode.md) for the steps.
+- **The problem:** Only PHPUnit 13.3+ (PHP 8.4+) can load a custom coverage driver. Older versions only know PCOV and Xdebug.
+- **The hacky solution:** Install turbocov in a mode where it pretends to be PCOV. PHPUnit then uses it without any change. [See docs](docs/pcov-mode.md).
 
 ## Settings
 
