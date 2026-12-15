@@ -13,12 +13,19 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                php-version: [ '8.3', '8.4', '8.5', '8.6' ]
+                php-version: [ '8.2', '8.3', '8.4', '8.5', '8.6' ]
                 # The job installs the newest release of each major version.
                 phpunit-version: [ 9, 10, 11, 12, 13 ]
                 exclude:
                     -
+                        # PHPUnit 12 needs PHP 8.3.
+                        php-version: '8.2'
+                        phpunit-version: 12
+                    -
                         # PHPUnit 13 needs PHP 8.4.
+                        php-version: '8.2'
+                        phpunit-version: 13
+                    -
                         php-version: '8.3'
                         phpunit-version: 13
         steps:
