@@ -61,8 +61,15 @@ Execution of unlisted files has **zero overhead**!
 
 ## Requirements
 
-- PHP 8.4, 8.5 or 8.6
-- PHPUnit 13.3 or later. For older versions, see [Usage with older PHPUnit](#usage-with-older-phpunit).
+| Mode                                    | PHP  | PHPUnit |
+|-----------------------------------------|------|---------|
+| Regular                                 | 8.4+ | 13.3+   |
+| [PCOV impersonation](docs/pcov-mode.md)* | 8.2+ | 9.6+    |
+
+#### *Usage with old PHP/PHPUnit:
+
+- **The problem:** Only PHPUnit 13.3+ (PHP 8.4+) can load a custom coverage driver. Older versions only know PCOV and Xdebug.
+- **The hacky solution:** Install turbocov in a mode where it pretends to be PCOV. PHPUnit then uses it without any change. [See docs](docs/pcov-mode.md).
 
 ## Settings
 
@@ -128,9 +135,10 @@ They do not give the code of the file outside of all functions.
 
 ## Limitations
 
+- Works only in the CLI:
+    - In PHP-FPM and each other SAPI, the extension can be loaded but does nothing.
 - Not supported:
     - Windows
-    - PHP-FPM and other web SAPIs
 - Not tested yet:
     - macOS on Intel
 - Cannot run together with:

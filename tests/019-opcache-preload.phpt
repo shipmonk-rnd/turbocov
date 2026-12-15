@@ -15,6 +15,7 @@ opcache.jit=disable
 opcache.optimization_level=0
 opcache.protect_memory=0
 opcache.preload={PWD}/fixtures/functions.php
+opcache.preload_user=root
 turbocov.collect_paths={PWD}/fixtures
 --FILE--
 <?php

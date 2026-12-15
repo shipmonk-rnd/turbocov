@@ -19,6 +19,16 @@ foreach (\turbocov\get_executable_branches([$file])[$file] as $function => $rang
     sort($numbers);
     echo $function, ': ', count($ranges), ' branches, ran ', json_encode($numbers), "\n";
 }
+
+$outer = make_checker()->nested();
+\turbocov\start();
+$inner = $outer();
+$outerHits = \turbocov\stop_with_branches()['branches'][$file];
+\turbocov\start();
+$inner();
+$innerHits = \turbocov\stop_with_branches()['branches'][$file];
+echo 'outer: ', json_encode($outerHits), "\n";
+echo 'inner: ', json_encode($innerHits), "\n";
 ?>
 --EXPECT--
 {main}: 1 branches, ran []
@@ -28,3 +38,5 @@ class@anonymous::check: 1 branches, ran [0]
 class@anonymous::nested: 1 branches, ran []
 {closure:class@anonymous::nested():13}: 1 branches, ran []
 {closure:{closure:class@anonymous::nested():13}:14}: 1 branches, ran []
+outer: {"{closure:class@anonymous::nested():13}":[1]}
+inner: {"{closure:{closure:class@anonymous::nested():13}:14}":[1]}

@@ -21,6 +21,7 @@
 /tests/**/*.php
 /tests/**/*.sh
 !/tests/fixtures/*.php
+!/tests/pcov-mode-phpunit/**/*.php
 *.lo
 *.la
 *.o
