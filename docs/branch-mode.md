@@ -21,21 +21,13 @@ php -d turbocov.collect_paths=src -d turbocov.branches=1 vendor/bin/phpunit --br
 Requirements:
 
 - PHPUnit 13.3 or later
-- [`shipmonk/turbocov-phpunit`](https://github.com/shipmonk-rnd/turbocov-phpunit) later than 0.1.0
+- [`shipmonk/turbocov-phpunit`](https://github.com/shipmonk-rnd/turbocov-phpunit) 0.2.0 or later
 
 Notes:
 
 - PHP reads `turbocov.branches` only when it starts. Set it in `php.ini` or with `-d`. An `<ini>` element in
   `phpunit.xml` cannot set it.
-- Without the setting, PHPUnit runs no test and shows
-  `turbocov cannot collect branches: turbocov.branches is 0. Start PHP with turbocov.branches=1.`
-- In place of `--branch-coverage`, you can set `branchCoverage="true"` on the `<coverage>` element.
-- Line coverage is the same with the setting and without it.
-- Path coverage (`--path-coverage`) is not available.
 - The [PCOV mode](pcov-mode.md) has no branch coverage.
-
-As with Xdebug, a branch is a block of code, not a result of a condition. Thus an `if` without `else` is fully
-covered after one run with a true condition.
 
 ## Usage without PHPUnit
 
