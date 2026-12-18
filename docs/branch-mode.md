@@ -50,3 +50,12 @@ $result['branches']; // file => function => branch number => 1, for the branches
   the file. When two functions of a file have the same name, the later one has `#2` after its name.
 - While the setting is off, both functions throw `\turbocov\CannotCollectException`.
 - turbocov knows the branches of a file after PHP compiled it.
+
+## Comparison with Xdebug
+
+- **About 350× faster.**
+- **About 12× less memory.**
+- **More precise.** In `$name ?? 'guest'`, turbocov tells if `'guest'` ran. Xdebug sees the whole expression as one
+  branch. The same holds for `?:` and `?->`.
+
+See the [full comparison](https://github.com/shipmonk-rnd/turbocov/pull/42#issuecomment-7522298610).
