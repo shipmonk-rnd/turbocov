@@ -1,0 +1,261 @@
+# Builds the binaries that "pie install" downloads, and attaches them to a draft release of the tag.
+#
+# To release:
+#   1. Merge the change that sets PHP_TURBOCOV_VERSION in php_turbocov.h to the new version.
+#   2. Push the tag of that version to the merge commit. This workflow starts.
+#   3. When the workflow is complete, write the release notes in the draft release and publish it.
+#
+# The releases are immutable. A published release cannot get more assets. Thus the binaries go to a draft.
+# Until the release is published, PIE does not find it, and builds turbocov from source.
+#
+# A pull request that changes the release build runs the build and the tests, but makes no release.
+name: Release
+on:
+    workflow_dispatch:
+    pull_request:
+        paths:
+            - ".github/workflows/release.yml"
+            - "dev/build-in-place.sh"
+            - "dev/build-php.sh"
+            - "dev/build-release.sh"
+    push:
+        tags:
+            - "*"
+
+permissions:
+    contents: read
+
+jobs:
+    version:
+        name: Tag and version
+        runs-on: ubuntu-latest
+        steps:
+            -
+                name: Checkout code
+                uses: actions/checkout@v6
+                with:
+                    persist-credentials: false
+            -
+                # PIE puts the tag in the asset name that it looks for, and the extension reports PHP_TURBOCOV_VERSION.
+                name: Compare the tag with PHP_TURBOCOV_VERSION
+                if: github.ref_type == 'tag'
+                run: |
+                    grep -qxF "#define PHP_TURBOCOV_VERSION \"$GITHUB_REF_NAME\"" php_turbocov.h || {
+                        echo "::error::The tag is $GITHUB_REF_NAME, but php_turbocov.h sets another PHP_TURBOCOV_VERSION."
+                        exit 1
+                    }
+
+    linux:
+        name: PHP ${{ matrix.php-version }}${{ matrix.thread-safety == 'zts' && ' ZTS' || '' }}, Linux ${{ matrix.libc }}, ${{ matrix.arch }}
+        needs: version
+        runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+        strategy:
+            fail-fast: false
+            matrix:
+                php-version: [ '8.4', '8.5', '8.6' ]
+                thread-safety: [ nts, zts ]
+                arch: [ x86_64, arm64 ]
+                libc: [ glibc, musl ]
+                include:
+                    # The first release of each minor version. PHP 8.4.0 was not released.
+                    -
+                        php-version: '8.4'
+                        php-release: 8.4.1
+                        sha256: 94c8a4fd419d45748951fa6d73bd55f6bdf0adaefb8814880a67baa66027311f
+                    -
+                        php-version: '8.5'
+                        php-release: 8.5.0
+                        sha256: 39cb6e4acd679b574d3d3276f148213e935fc25f90403eb84fb1b836a806ef1e
+                    -
+                        php-version: '8.6'
+                        php-release: 8.6.0
+                        sha256: 5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087
+                    -
+                        # On x86_64, the assembler of Alpine 3.22 refuses the thread-local code in the JIT of PHP 8.4.1.
+                        php-version: '8.4'
+                        thread-safety: zts
+                        libc: musl
+                        arch: x86_64
+                        php-options: --disable-opcache-jit
+        env:
+            # glibc 2.28: the binary loads in RHEL 8, Debian 10, Ubuntu 20.04 and newer. musl: Alpine 3.22 and newer.
+            # GitHub cannot run actions in an Alpine container on arm64. Thus the steps start each container with "docker run".
+            BUILD_IMAGE: ${{ matrix.libc == 'musl' && 'alpine:3.22' || (matrix.arch == 'arm64' && 'quay.io/pypa/manylinux_2_28_aarch64' || 'quay.io/pypa/manylinux_2_28_x86_64') }}
+            # The official image of the latest release. Each official image of PHP 8.6 is a thread-safe build.
+            TEST_IMAGE: php:${{ matrix.php-version }}-${{ matrix.thread-safety == 'zts' && 'zts' || 'cli' }}${{ matrix.libc == 'musl' && '-alpine' || '' }}
+        steps:
+            -
+                name: Checkout code
+                uses: actions/checkout@v6
+                with:
+                    persist-credentials: false
+            -
+                name: Cache PHP
+                uses: actions/cache@v5
+                with:
+                    path: ${{ runner.temp }}/php
+                    key: release-php-${{ matrix.php-release }}-${{ matrix.thread-safety }}-${{ matrix.libc }}-${{ matrix.arch }}${{ matrix.php-options }}-${{ env.BUILD_IMAGE }}-${{ hashFiles('dev/build-php.sh', 'dev/build-release.sh') }}
+            -
+                name: Build turbocov and run the tests
+                run: >-
+                    docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/php:/opt/php" -v "$RUNNER_TEMP/out:/out" "$BUILD_IMAGE"
+                    /src/dev/build-release.sh ${{ matrix.php-release }} ${{ matrix.sha256 }} ${{ matrix.thread-safety }} /opt/php /out/turbocov.so ${{ matrix.php-options }}
+            -
+                # PIE installs the binary into a PHP that has other build options. The official image is one such PHP.
+                name: Run the tests with the binary in the official image
+                if: matrix.php-version != '8.6' || matrix.thread-safety == 'zts'
+                run: >-
+                    docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/out:/out:ro"
+                    -e PREBUILT_MODULE=/out/turbocov.so -e EXPECT_SKIPS=${{ matrix.thread-safety == 'zts' && '3' || '2' }} "$TEST_IMAGE"
+                    sh -c 'if command -v apk > /dev/null; then apk add --no-cache --quiet $PHPIZE_DEPS; fi && cp -R /src /build && cd /build && dev/build-in-place.sh turbocov'
+            -
+                # No official image has PHP 8.6 without thread safety. The PHP of setup-php is another PHP with other build options.
+                name: Setup PHP
+                if: matrix.php-version == '8.6' && matrix.thread-safety == 'nts' && matrix.libc == 'glibc'
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: ${{ matrix.php-version }}
+                    coverage: none
+            -
+                name: Run the tests with the binary in the PHP of setup-php
+                if: matrix.php-version == '8.6' && matrix.thread-safety == 'nts' && matrix.libc == 'glibc'
+                run: |
+                    # The tests of PCOV and Xdebug skip when the extension directory does not have them.
+                    skips=0
+                    for extension in pcov xdebug; do
+                        [ -f "$(php-config --extension-dir)/$extension.so" ] || skips=$((skips + 1))
+                    done
+                    EXPECT_SKIPS="$skips" dev/build-in-place.sh turbocov
+                env:
+                    PREBUILT_MODULE: ${{ runner.temp }}/out/turbocov.so
+            -
+                name: Pack the binary with the name that PIE looks for
+                run: |
+                    version="$(sed -n 's/^#define PHP_TURBOCOV_VERSION "\(.*\)"$/\1/p' php_turbocov.h)"
+                    asset="php_turbocov-${version}_php${{ matrix.php-version }}-${{ matrix.arch }}-linux-${{ matrix.libc }}${{ matrix.thread-safety == 'zts' && '-zts' || '' }}"
+                    mkdir -p dist
+                    zip -j "dist/$asset.zip" "$RUNNER_TEMP/out/turbocov.so"
+                    echo "ASSET=$asset" >> "$GITHUB_ENV"
+            -
+                name: Upload the binary
+                uses: actions/upload-artifact@v7
+                with:
+                    name: ${{ env.ASSET }}
+                    path: dist/${{ env.ASSET }}.zip
+                    if-no-files-found: error
+
+    macos:
+        name: PHP ${{ matrix.php-version }}, macOS arm64
+        needs: version
+        runs-on: macos-15
+        strategy:
+            fail-fast: false
+            matrix:
+                php-version: [ '8.4', '8.5', '8.6' ]
+                include:
+                    # The first release of each minor version. PHP 8.4.0 was not released.
+                    -
+                        php-version: '8.4'
+                        php-release: 8.4.1
+                        sha256: 94c8a4fd419d45748951fa6d73bd55f6bdf0adaefb8814880a67baa66027311f
+                    -
+                        php-version: '8.5'
+                        php-release: 8.5.0
+                        sha256: 39cb6e4acd679b574d3d3276f148213e935fc25f90403eb84fb1b836a806ef1e
+                    -
+                        php-version: '8.6'
+                        php-release: 8.6.0
+                        sha256: 5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087
+        env:
+            # Without this, the binary loads only in the macOS version of the runner and newer.
+            MACOSX_DEPLOYMENT_TARGET: '12.0'
+        steps:
+            -
+                # phpize needs autoconf, and the runner does not have it.
+                name: Install build tools
+                run: brew install --quiet autoconf
+                env:
+                    HOMEBREW_NO_AUTO_UPDATE: 1
+            -
+                name: Checkout code
+                uses: actions/checkout@v6
+                with:
+                    persist-credentials: false
+            -
+                name: Cache PHP
+                uses: actions/cache@v5
+                with:
+                    path: ~/php
+                    key: release-php-${{ matrix.php-release }}-nts-macos-arm64-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('dev/build-php.sh', 'dev/build-release.sh') }}
+            -
+                name: Build turbocov and run the tests
+                run: dev/build-release.sh ${{ matrix.php-release }} ${{ matrix.sha256 }} nts "$HOME/php" "$RUNNER_TEMP/out/turbocov.so"
+            -
+                # Two tests need PCOV and Xdebug as files. "coverage: none" removes them from the ini files.
+                name: Setup PHP
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: ${{ matrix.php-version }}
+                    extensions: pcov, xdebug
+                    coverage: none
+            -
+                # PIE installs the binary into a PHP that has other build options. The PHP of Homebrew is one such PHP.
+                name: Run the tests with the binary in the PHP of Homebrew
+                run: dev/build-in-place.sh turbocov
+                env:
+                    PREBUILT_MODULE: ${{ runner.temp }}/out/turbocov.so
+            -
+                name: Pack the binary with the name that PIE looks for
+                run: |
+                    version="$(sed -n 's/^#define PHP_TURBOCOV_VERSION "\(.*\)"$/\1/p' php_turbocov.h)"
+                    asset="php_turbocov-${version}_php${{ matrix.php-version }}-arm64-darwin-bsdlibc"
+                    mkdir -p dist
+                    zip -j "dist/$asset.zip" "$RUNNER_TEMP/out/turbocov.so"
+                    echo "ASSET=$asset" >> "$GITHUB_ENV"
+            -
+                name: Upload the binary
+                uses: actions/upload-artifact@v7
+                with:
+                    name: ${{ env.ASSET }}
+                    path: dist/${{ env.ASSET }}.zip
+                    if-no-files-found: error
+
+    release:
+        name: Draft release
+        needs: [ linux, macos ]
+        if: github.ref_type == 'tag'
+        runs-on: ubuntu-latest
+        # Two runs for the same tag must not both create a draft. GitHub permits more than one draft for a tag.
+        concurrency:
+            group: release-${{ github.ref }}
+        permissions:
+            # Creates the draft release and attaches the binaries
+            contents: write
+        steps:
+            -
+                name: Download the binaries
+                uses: actions/download-artifact@v8
+                with:
+                    pattern: php_turbocov-*
+                    merge-multiple: true
+                    path: dist
+            -
+                name: Attach the binaries to the draft release
+                run: |
+                    ls -l dist
+                    if ! is_draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>&1)"; then
+                        # Only a missing release gets a new draft. Another error must not make a second draft.
+                        case "$is_draft" in
+                            *"release not found"*) ;;
+                            *) echo "::error::gh release view failed: $is_draft"; exit 1 ;;
+                        esac
+                        gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes dist/*.zip
+                    elif [ "$is_draft" = "true" ]; then
+                        gh release upload "$GITHUB_REF_NAME" --clobber dist/*.zip
+                    else
+                        echo "::error::The release $GITHUB_REF_NAME is published. A published release cannot get more assets."
+                        exit 1
+                    fi
+                env:
+                    GH_TOKEN: ${{ github.token }}
+                    GH_REPO: ${{ github.repository }}
