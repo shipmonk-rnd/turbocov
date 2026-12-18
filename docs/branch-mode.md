@@ -53,17 +53,9 @@ $result['branches']; // file => function => branch number => 1, for the branches
 
 ## Comparison with Xdebug
 
-611 unit tests of league/commonmark, PHP 8.5, Xdebug 3.5.3. The numbers are for the coverage driver only, without the
-report of PHPUnit:
+- **About 350× faster.**
+- **About 12× less memory.**
+- **More precise.** In `$name ?? 'guest'`, turbocov tells if `'guest'` ran. Xdebug sees the whole expression as one
+  branch. The same holds for `?:` and `?->`.
 
-|             | turbocov | Xdebug   |
-|-------------|----------|----------|
-| Time        | 0.43 s   | 151.6 s  |
-| Peak memory | 80 MB    | 1,001 MB |
-
-- Both tools report the same branches for 92 % of the functions.
-- turbocov reports 4.6 % more branches in total. For example, it tells if the right side of `??`, `?:` and `?->` ran,
-  and Xdebug does not.
-
-The [full comparison](https://github.com/shipmonk-rnd/turbocov/pull/42#issuecomment-7522298610) has the setup and more
-results.
+See the [full comparison](https://github.com/shipmonk-rnd/turbocov/pull/42#issuecomment-7522298610).
